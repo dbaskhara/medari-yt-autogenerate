@@ -65,7 +65,7 @@ For every song in the Tata Ibadah, the app:
 4. pre-selects the slides for the sung verses. For `KJ 27: 1, 3` it picks the #1 and #3 slides. When verses can't be matched one-to-one, all notation slides are selected.
 5. places each slide in **Frame Slide 4:3**, with the section name ("Pujian Pembuka") as the label. The camera area stays transparent for OBS.
 
-On the page, click slide thumbnails to change the choice. Each slide shows which verse it was picked for, and *Kenapa slide ini?* explains the choice (e.g. "Ayat 1 → slide 2, ayat 3 → slide 4"). For **Pujian Pengiring Persembahan** the offering QRIS card is added (*Tampilkan QR persembahan*). Songs not found in the library show a message, and you can add your own images instead.
+On the page, click slide thumbnails to change the choice. Each slide shows which verse it was picked for. For **Pujian Pengiring Persembahan** the offering QRIS card is added (*Tampilkan QR persembahan*). Songs not found in the library show a message, and you can add your own images instead.
 
 Output files sit next to the footers in service order: `17 - Pujian Pengiring Persembahan - KJ 450 1-4.png`, then `17a … (1 of 4).png`, `17b …`, and so on.
 

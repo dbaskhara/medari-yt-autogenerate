@@ -94,14 +94,22 @@ def analyse(key, verses_text):
     return {"slides": slides, "selected": selected, "note": note, "reason": reason}
 
 
-def prepare(code, num, verses_text):
-    key = f"{code.upper()}_{num}"
+def prepare(code, num, verses_text, title=""):
+    fixed = ""
     path, name = song_library.fetch_song(code, num)
+    if path is None and title:
+        other = song_library.find_typo(code, num, title)
+        if other:
+            fixed = (f"{code.upper()} {num} tidak ada di perpustakaan lagu. Dipakai {other} {num} "
+                     f"karena judulnya sama (“{title}”). Cek nomornya di Tata Ibadah.")
+            code = other
+            path, name = song_library.fetch_song(code, num)
     if path is None:
         raise SongError(name)
+    key = f"{code.upper()}_{num}"
     export_slides(path, SLIDES / key)
     result = analyse(key, verses_text)
-    result.update(key=key, name=Path(name).stem.strip(" ."))
+    result.update(key=key, name=Path(name).stem.strip(" ."), code=code.upper(), fixed=fixed)
     return result
 
 

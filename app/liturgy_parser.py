@@ -14,7 +14,7 @@ from dataclasses import dataclass, asdict, field
 
 import pymupdf
 
-SONG_BOOKS = r"(?:KJ|PKJ|KPJ|KPK|KP|KK|NKB|NNBT|GB|KMM|MKJ|Kid\.?\s*Jemaat)"
+SONG_BOOKS = r"(?:KJ|PKJ|KPJ|KPKA|KPK|KP|KK|NKB|NNBT|GB|KMM|MKJ|Kid\.?\s*Jemaat)"
 SONG_RE = re.compile(
     rf"^(?P<label>.*?)[\s:]*\b(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)"
     rf"(?:\s*:\s*(?P<verses>[\d\s,\-–]+?))?\s*[\"“”](?P<title>[^\"“”]+)[\"“”]",
@@ -26,7 +26,7 @@ INLINE_SONG_RE = re.compile(
 # role codes after a section name: (PF) (MJ1) (Imam) - Javanese services: (PP) (Prd1) (Prd3 & PP)
 _ROLE = r"(?:MJ\s*\d*|PF|PP|Prd\s*\d*|Imam|Pnt\.?|Dkn\.?|Liturgos|[A-Z]{1,4}\d?)"
 ROLE_RE = re.compile(rf"\s*\({_ROLE}(?:\s*&\s*{_ROLE})*\)\s*$")
-STAGE_RE = re.compile(r"\((?:Jemaat|Umat|Pasamuwan)[^)]*\)", re.IGNORECASE)
+STAGE_RE = re.compile(r"\((?:Jemaat|Umat|Pasamuwan|Pasamuan)[^)]*(?:\)|$)", re.IGNORECASE)
 READING_RE = re.compile(r"(?P<word>Bacaan|Waosan)\s+(?P<n>I{1,3}|IV|\d)\s*:?\s+(?P<ref>.+?)\s*(?:\((?:MJ\s*\d*|PF|PP|Prd\s*\d*)[^)]*\)|$)")
 READING_HEADERS = r"Pembacaan Alkitab|Pamaosing Pangandika|Pamaosing Kitab Suci"
 SERMON_HEADERS = r"Khotbah|Panyuraosing Pangandika|Kotbah"
@@ -134,11 +134,14 @@ def _classify(header, body_after):
     if re.match(rf"(?:PF|PP|Prd\s*\d*|MJ\s*\d*)\s+\S", name):     # "PP Mandhap saking mimbar ..." = stage direction
         return []
     if re.fullmatch(READING_HEADERS, name, re.IGNORECASE):
-        readings = []
+        readings, seen = [], set()
         for line in body_after:
             r = READING_RE.search(line)
             if r:
                 n = ROMAN.get(r.group("n"), r.group("n"))
+                if n in seen:
+                    continue
+                seen.add(n)
                 readings.append(Footer("pill", _clean(r.group("ref")).strip(" :"), top=name,
                                        bottom=f"{r.group('word')} {n}", source=line))
         return readings or [Footer("bar", name, source=header)]
@@ -334,12 +337,22 @@ def parse(pdf_path):
         abbr = re.search(r"\(([A-Z]{2,})\)\s*(.*)", church)
         svc.preacher_church = f"{abbr.group(1)} {abbr.group(2)}".strip() if abbr else church
     else:   # Javanese: "Pangandikanipun Gusti badhé kaladosaken déning Bp. Pdt. Éko Iswanto."
+        #        or "... déning Sdri. Elizabèth Budi Wibowo, Calon Pandhita GKJ Rewulu."
         m = re.search(r"(?:kaladosaken|dipunladosi|kaladosan|dilayankan oleh)\s+(?:d[eé]ning\s+)?"
-                      r"(?:Bp\.|Ibu|Sdr\.|Sdri\.)?\s*((?:Pdt\.|Vik\.|Pnt\.)\s*(?:Em\.\s*)?[^,.;()]+?)"
-                      r"(?:,?\s+(?:saking|dari)\s+([^,;]+?))?\s*(?:[.,;](?:\s|$)|$)", full)
+                      r"(?P<hon>(?:Bp|Ibu|Sdr|Sdri|Sdr[iì])\.\s*)?"
+                      r"(?P<name>(?:(?:Pdt|Vik|Pnt)\.\s*(?:Em\.\s*)?)?[^,.;()]+?)"
+                      r"(?:(?:,\s*|\s+(?:saking|dari)\s+)(?P<church>[^,;]+?))?\s*(?:[.,;](?:\s|$)|$)", full)
         if m:
-            svc.preacher = _clean(m.group(1))
-            svc.preacher_church = _clean(m.group(2) or "")
+            name = _clean(m.group("name"))
+            # a pastor keeps only the title ("Pdt. Éko Iswanto"); anyone else keeps "Sdri." / "Bp."
+            hon = "" if re.match(r"(?:Pdt|Vik|Pnt)\.", name) else _clean(m.group("hon") or "")
+            svc.preacher = f"{hon} {name}".strip()
+            church = _clean(m.group("church") or "")
+            # after a plain comma, only take it when it names a church or a calling, not the next sentence
+            if church and not re.search(r"saking|dari", m.group(0)) and \
+                    not re.search(r"GKJ|GKI|GK[A-Z]|Gerej|Pasamuwan|Pandhita|Pendeta|Vikaris", church):
+                church = ""
+            svc.preacher_church = church
     if svc.preacher and not svc.preacher_church:
         # the church's own pastor: use the congregation named under the title, e.g. "Induk Murangan GKJ Medari-Sléman"
         home = next((l for l in first[1:5] if "GKJ" in l and not re.search(r"\d{4}", l)), "")
@@ -390,7 +403,8 @@ def parse(pdf_path):
         if kind == "text":
             continue
         if kind == "header":
-            new = _classify(*payload)
+            header, body_after = payload
+            new = _classify(header, bodies.get(n) or body_after)
             name = (new[0].main if new[0].kind == "bar" else new[0].top) if new else ""
             new += _boxes(name, bodies.get(n, []), known_lyrics)
             steps = _subpoints(name, bodies.get(n, []), subpoint_songs, full)

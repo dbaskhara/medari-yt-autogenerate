@@ -141,7 +141,7 @@ def api_song():
     if not re.fullmatch(r"[A-Za-z]{1,6}", code) or not re.fullmatch(r"\d{1,4}[a-z]?", num):
         return jsonify(error="Nomor lagu sepertinya salah (contoh: KJ 413)."), 400
     try:
-        return jsonify(songs.prepare(code, num, d.get("verses", "")))
+        return jsonify(songs.prepare(code, num, d.get("verses", ""), (d.get("title") or "")[:120]))
     except songs.SongError as e:
         return jsonify(error=str(e)), 400
     except Exception as e:

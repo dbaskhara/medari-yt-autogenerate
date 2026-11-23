@@ -7,6 +7,7 @@ Files are downloaded once and kept in cache/songs, so a song used again is insta
 import html
 import json
 import re
+import unicodedata
 import time
 import urllib.request
 from pathlib import Path
@@ -95,6 +96,36 @@ def find_song(code, num):
             hit = _search(root[book], code, num)
             if hit:
                 return hit
+    return None
+
+
+def _title_key(s):
+    """"Allah Maha Suci" == "ALLAH MAHA SUCI" == "Allah Mahasuci"-ish: lower case, no accents, letters only."""
+    s = unicodedata.normalize("NFKD", s.casefold())
+    return re.sub(r"[^a-z0-9]+", "", "".join(c for c in s if not unicodedata.combining(c)))
+
+
+def _near(a, b):
+    """Book codes one typo apart: KPKA / KPK, KJ / KPJ, PKJ / KPJ."""
+    if a == b:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x, y in zip(a, b)) == 1 or sorted(a) == sorted(b)
+    short, long_ = sorted((a, b), key=len)
+    return len(long_) - len(short) == 1 and any(long_[:i] + long_[i + 1:] == short for i in range(len(long_)))
+
+
+def find_typo(code, num, title):
+    """The PDF's book code may be a typo ("KPKA 14" for KPK 14). Try the books one typo away and
+    return the code whose file has the same title, or None. Never guesses without a title match."""
+    key = _title_key(title or "")
+    if len(key) < 4:
+        return None
+    for other in BOOKS:
+        if _near(code.upper(), other):
+            hit = find_song(other, num)
+            if hit and key in _title_key(hit[0]):
+                return other
     return None
 
 

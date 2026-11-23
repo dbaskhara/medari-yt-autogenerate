@@ -121,8 +121,6 @@
   .sheet .shead label { display: flex; gap: 8px; align-items: center; font-weight: 700; }
   .status { color: var(--muted); }
   .status.err { color: var(--err); font-weight: 600; }
-  .why { margin-top: 8px; font-size: 15px; padding: 8px 12px; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
-  .why.warn { background: var(--warn-soft); border-color: #f3d19c; color: #7c3d06; }
   .sopts { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
   .sopts label { display: flex; gap: 8px; align-items: center; }
   .sopts input[type=text] { width: 320px; }
@@ -393,9 +391,14 @@ async function loadSong(f) {
   const s = f.sheet;
   s.status = 'loading'; s.error = ''; updateRow(f, true);
   try {
-    const r = await postJSON('/api/song', f.song);
+    const r = await postJSON('/api/song', { ...f.song, title: f.bottom || '' });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
+    if (data.code && data.code !== f.song.code) {   // book code typo in the PDF, e.g. KPKA 14 -> KPK 14
+      f.main = String(f.main || '').replace(/^\s*[A-Za-z]{1,6}(?=\s*\d)/, data.code);
+      f.song.code = data.code;
+    }
+    s.fixed = data.fixed || '';
     Object.assign(s, { status: 'ready', key: data.key, name: data.name, slides: data.slides, selected: data.selected,
                        note: data.note, reason: data.reason || '' });
   } catch (e) {
@@ -414,6 +417,7 @@ function issuesOf(f) {
   if (!f.include && f.kind === 'box' && !String(f.main || '').trim() && /lirik|lyrics/i.test(f.source || ''))
     out.push(['info', `${name}: lirik tidak ada di PDF (tidak dipakai). Isi liriknya jika lagu ini perlu ditampilkan.`]);
   if (s && s.include) {
+    if (s.status === 'ready' && s.fixed) out.push(['info', `${f.main}: ${s.fixed}`]);
     if (s.status === 'error') out.push(['warn', `${f.main}: ${s.error} Tambahkan gambar sendiri atau matikan slide lagu.`]);
     else if (s.status === 'ready' && s.note) out.push(['warn', `${f.main}: pilihan slide perlu dicek. ${s.note}`]);
     else if (s.status === 'ready' && !s.selected.length) out.push(['warn', `${f.main}: belum ada slide yang dipilih`]);
@@ -548,7 +552,7 @@ function buildBody(f) {
   body.querySelector('.kind').onchange = e => { f.kind = e.target.value; body.innerHTML = ''; buildBody(f); updateRow(f); changed(); };
   for (const k of ['main', 'top', 'bottom']) {
     const inp = body.querySelector('.' + k);
-    if (inp) inp.oninput = () => { f[k] = inp.value; refreshPreview(f); changed(); updateHead(f); };
+    if (inp) inp.oninput = () => { f[k] = inp.value; refreshPreview(f); changed(); updateHead(f); if (k === 'main') songNumberEdited(f); };
   }
   body.querySelector('.big').onclick = () => fullPreview(f);
   body.querySelector('.acts').onclick = e => {
@@ -614,6 +618,22 @@ $('#add').onclick = () => {
   svc.footers.push(f); renderList(); openRow(f); changed();
 };
 
+// a song number typed over in the pill text ("KPKA 14" -> "KPK 14") loads that song's slides again
+const reloadLater = {};
+function songNumberEdited(f) {
+  if (!f.sheet || !f.song) return;
+  const m = (f.main || '').match(/^\s*([A-Za-z]{1,6})\s*(\d{1,4}[a-z]?)\s*(?::\s*(.+))?$/);
+  if (!m) return;
+  const code = m[1].toUpperCase(), num = m[2];
+  if (code === f.song.code && num === f.song.num) return;
+  clearTimeout(reloadLater[f._id]);
+  reloadLater[f._id] = setTimeout(() => {
+    f.song = { code, num, verses: m[3] || '' };
+    f.sheet.fixed = '';
+    if (f.sheet.include) loadSong(f); else { f.sheet.status = 'waiting'; updateRow(f, true); changed(); }
+  }, 800);
+}
+
 // ---------- song panel ----------
 function fillSheet(f) {
   const el = rowEl(f); if (!el) return;
@@ -644,7 +664,6 @@ function fillSheet(f) {
       <label><input type="checkbox" class="sinc" ${s.include ? 'checked' : ''}> Slide lagu</label>
       <span class="status ${s.status === 'error' ? 'err' : ''}">${s.include ? status : 'tidak dibuat'}</span>
     </div>
-    ${s.include && s.reason ? `<div class="why ${s.note ? 'warn' : ''}"><b>Kenapa slide ini?</b> ${esc(s.reason)}</div>` : ''}
     <div class="${s.include ? '' : 'hidden'}">
       <div class="sopts">
         <label>Label <input type="text" class="label" value="${esc(s.label)}"></label>
