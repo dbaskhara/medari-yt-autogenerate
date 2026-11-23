@@ -326,7 +326,16 @@ def parse(pdf_path):
         m = re.search(r"(\d{1,2}\s+\w+\s+\d{4})\s*,\s*(\d{1,2}[.:]\d{2})\s*WIB", line)
         if m:
             svc.date, svc.time = m.group(1), m.group(2).replace(".", ":") + " WIB"
-            svc.title = first[0] if not first[0].isdigit() else (first[1] if len(first) > 1 else "")
+            # the title can run over two lines: "Tata Pangibadah" / "Minggu Kristus Ratuning Jagad Raya";
+            # it ends at the congregation line ("Induk Murangan GKJ Medari Sléman") or the date line
+            title = []
+            for l in first[:i]:
+                if l.strip().isdigit():
+                    continue
+                if title and re.search(r"\bGKJ\b|\bInduk\b|Pepanthan|Pepantan", l):
+                    break
+                title.append(l.strip())
+            svc.title = _clean(" ".join(title))
             if i + 1 < len(first):
                 svc.theme = first[i + 1].strip(' "“”')
             break
