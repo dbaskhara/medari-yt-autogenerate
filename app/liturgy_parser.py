@@ -10,6 +10,7 @@ Songs that appear inside the text (not on a band) are offered too, unticked.
 """
 import re
 import string
+import unicodedata
 from dataclasses import dataclass, asdict, field
 
 import pymupdf
@@ -57,6 +58,12 @@ class Service:
     def to_dict(self):
         d = asdict(self)
         return d
+
+
+def _title_key(s):
+    """Compare song titles across spellings: "Srengéngé Nyunar" == "SRENGÉNGÉ NYUNAR"."""
+    s = unicodedata.normalize("NFKD", s.casefold())
+    return re.sub(r"[^a-z0-9]+", "", "".join(c for c in s if not unicodedata.combining(c)))
 
 
 def _clean(s):
@@ -278,7 +285,7 @@ def _rows(lines):
     return sum(max(1, -(-len(l) // 85)) for l in lines)
 
 
-def _boxes(section, body, known_lyrics):
+def _boxes(section, body, known_lyrics, printed_songs=None):
     """Box footers for a section: the PF/U dialog (if the congregation answers) and
     songs sung without a song number, with their lyrics when the PDF prints them."""
     out = []
@@ -310,8 +317,13 @@ def _boxes(section, body, known_lyrics):
         lyrics = _lyrics(body, end_line) or known_lyrics.get(title.lower(), [])
         if lyrics:
             known_lyrics[title.lower()] = lyrics
+        # the PDF may print the song as notation ("KPJ 385. SRENGÉNGÉ NYUNAR") whose lyrics are drawn,
+        # not typed: remember the number, so the lyrics can be taken from the song library
+        h = None if lyrics else (printed_songs or {}).get(_title_key(title))
+        song = {"code": re.sub(r"\s+", "", h.group("book")).upper(), "num": h.group("num"), "verses": ""} if h else None
         out.append(Footer("box", "\n".join(lyrics), top=section or "Lagu", bottom=title, include=bool(lyrics),
-                          source=f"Song “{title}”" + ("" if lyrics else " - lyrics not in the PDF, type them in")))
+                          source=f"Song “{title}”" + ("" if lyrics else " - lyrics not in the PDF, type them in"),
+                          song=song))
     return out
 
 
@@ -367,6 +379,14 @@ def parse(pdf_path):
         home = next((l for l in first[1:5] if "GKJ" in l and not re.search(r"\d{4}", l)), "")
         svc.preacher_church = home
 
+    # songs printed as notation anywhere in the PDF, by title: "KPJ 385. SRENGÉNGÉ NYUNAR"
+    printed_songs = {}
+    for page in doc:
+        for l in _lines(page):
+            h = SONG_HEAD_RE.match(_clean(l[2]))
+            if h:
+                printed_songs.setdefault(_title_key(h.group("title").strip(" .")), h)
+
     # ---- footers, in page order ----------------------------------------------
     header_texts = set()
     entries = []   # (page, y, kind, payload)
@@ -415,7 +435,7 @@ def parse(pdf_path):
             header, body_after = payload
             new = _classify(header, bodies.get(n) or body_after)
             name = (new[0].main if new[0].kind == "bar" else new[0].top) if new else ""
-            new += _boxes(name, bodies.get(n, []), known_lyrics)
+            new += _boxes(name, bodies.get(n, []), known_lyrics, printed_songs)
             steps = _subpoints(name, bodies.get(n, []), subpoint_songs, full)
             for f in steps:
                 if f.song:

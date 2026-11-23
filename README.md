@@ -32,7 +32,7 @@ Keep the black window open while you use the app, and close it when you're done.
 | `Khotbah` | **Pill**: Khotbah / preacher name from "dilayankan oleh …" |
 | Songs inside the text (e.g. `KJ 472 "Haleluya"`) | Offered as a pill, **unticked** |
 | PF / U dialog, e.g. in `Pengutusan & Berkat` | **Box** footers: one image per PF + U pair, as on the stream. Ticked for Pengutusan; other sections with a dialog (Votum, Berita Anugerah) are offered unticked |
-| Song without a number, e.g. `nyanyian "Kudaki Daki Gunung …"` | **Box** footers with the lyrics. They are read from the PDF when printed there, and reused when the song is sung again later. If the lyrics aren't in the PDF, the item is unticked and you type them in |
+| Song without a number, e.g. `nyanyian "Kudaki Daki Gunung …"` | **Box** footers with the lyrics. They are read from the PDF when printed there as text, and reused when the song is sung again later. When the PDF prints the song only as notation (e.g. `KPJ 385. SRENGÉNGÉ NYUNAR`, whose lyrics are drawn, not text), the lyrics are taken from the song library's .pptx file, all verses, one box per verse; delete the verses that aren't sung. Otherwise the item is unticked and you type the lyrics in |
 
 **Lettered steps inside any section** ("a." or "a)"), e.g. *Paladosaning Sakramèn Bujana Suci* (a. Pratélan, b. Kidung Panglarap KPJ 314: 1 …) or *Pelayanan Peletakan dan Peneguhan Penatua dan Diaken* (a) Peletakan, b) Pelepasan Stola …), each become a footer, as on the 11 Okt 2026 stream:
 - a step is a pill with the section name small on top and the step big in the bar (only the top half of the pill shows);

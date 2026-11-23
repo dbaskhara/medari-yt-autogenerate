@@ -416,6 +416,8 @@ function issuesOf(f) {
   if (f.include && !String(f.main || '').trim()) out.push(['warn', f.kind === 'box' ? `${name}: teks / lirik belum diisi` : 'Item tanpa teks']);
   if (!f.include && f.kind === 'box' && !String(f.main || '').trim() && /lirik|lyrics/i.test(f.source || ''))
     out.push(['info', `${name}: lirik tidak ada di PDF (tidak dipakai). Isi liriknya jika lagu ini perlu ditampilkan.`]);
+  if (f.include && f.kind === 'box' && /dari perpustakaan lagu/.test(f.source || ''))
+    out.push(['info', `${name}: lirik diambil dari perpustakaan lagu (semua ayat). Hapus ayat yang tidak dinyanyikan.`]);
   if (s && s.include) {
     if (s.status === 'ready' && s.fixed) out.push(['info', `${f.main}: ${s.fixed}`]);
     if (s.status === 'error') out.push(['warn', `${f.main}: ${s.error} Tambahkan gambar sendiri atau matikan slide lagu.`]);

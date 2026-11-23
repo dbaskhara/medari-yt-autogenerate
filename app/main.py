@@ -23,6 +23,7 @@ import footer_render  # noqa: E402
 import liturgy_parser  # noqa: E402
 import photos  # noqa: E402
 import sheet_render  # noqa: E402
+import song_library  # noqa: E402
 import songs  # noqa: E402
 import thumb_render  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -40,6 +41,23 @@ def index():
     return send_from_directory(Path(__file__).parent / "web", "index.html")
 
 
+def _library_lyrics(svc):
+    """Lyrics boxes whose song is only printed as notation (the lyrics are drawn, not text):
+    take the verses from the song library instead, one box per verse."""
+    for f in svc.footers:
+        if f.kind != "box" or not f.song or f.main.strip():
+            continue
+        try:
+            verses = song_library.lyrics(f.song["code"], f.song["num"])
+        except Exception:
+            verses = []   # offline: the volunteer types the lyrics, as before
+        if verses:
+            f.main = "\n\n".join("\n".join(v) for v in verses)
+            f.include = True
+            f.source = f"Lirik “{f.bottom}” dari perpustakaan lagu ({f.song['code']} {f.song['num']}, semua ayat)"
+        f.song = None   # a box shows lyrics; the page would otherwise add music-sheet slides to it
+
+
 @app.post("/api/parse")
 def api_parse():
     f = request.files.get("pdf")
@@ -52,6 +70,7 @@ def api_parse():
             svc = liturgy_parser.parse(path)
         except Exception as e:  # show the reason on the page instead of a crash
             return jsonify(error=f"PDF ini tidak bisa dibaca: {e}"), 400
+    _library_lyrics(svc)
     data = svc.to_dict()
     data["filename"] = f.filename
     data["thumb"] = thumb_render.default_texts(data)

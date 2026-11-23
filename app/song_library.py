@@ -129,6 +129,40 @@ def find_typo(code, num, title):
     return None
 
 
+def lyrics(code, num):
+    """The verses of a song from its library file, as [[line, ...], ...], or [] when the file has none.
+    The GKJ Medari .pptx files end with a slide that has all verses as text: "1: Srengéngé nyunar ...".
+    Old .ppt files can't be read this way."""
+    import zipfile
+    path, _ = fetch_song(code, num)
+    if path is None or path.suffix.lower() != ".pptx":
+        return []
+    with zipfile.ZipFile(path) as z:
+        slides = sorted((n for n in z.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
+                        key=lambda n: int(re.search(r"\d+", n).group()))
+        for name in reversed(slides):
+            xml = z.read(name).decode("utf-8", "replace")
+            for shape in re.findall(r"<p:sp>.*?</p:sp>", xml, re.S):
+                lines = []
+                for para in re.findall(r"<a:p>.*?</a:p>", shape, re.S):
+                    # a line break is <a:br/> or <a:br><a:rPr .../></a:br>
+                    para = re.sub(r"<a:br\s*/>|<a:br>.*?</a:br>", "<a:t>\n</a:t>", para, flags=re.S)
+                    text = html.unescape("".join(re.findall(r"<a:t>([^<]*)</a:t>", para)))
+                    lines += [re.sub(r"\s+", " ", t).strip() for t in text.split("\n")]
+                lines = [t for t in lines if t]
+                if not any(re.match(r"1\s*[:.]\s*\S", t) for t in lines):
+                    continue
+                verses = []
+                for t in lines:
+                    m = re.match(r"(\d+)\s*[:.]\s*(.*)", t)
+                    if m:
+                        verses.append([m.group(2)] if m.group(2) else [])
+                    elif verses:
+                        verses[-1].append(t)
+                return [v for v in verses if v]
+    return []
+
+
 def fetch_song(code, num):
     """Download the song file (once). Returns (local path, original name) or (None, reason)."""
     SONG_CACHE.mkdir(parents=True, exist_ok=True)
