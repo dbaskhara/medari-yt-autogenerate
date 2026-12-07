@@ -21,9 +21,9 @@ class SongError(Exception):
 
 
 def parse_verses(text):
-    """'1-3' -> [1,2,3]; '1, 3' -> [1,3]; '' -> []"""
+    """'1-3' -> [1,2,3]; '1, 3' or '1 & 3' -> [1,3]; '' -> []"""
     out = []
-    for part in re.split(r"[,;]", text or ""):
+    for part in re.split(r"[,;&]", text or ""):
         part = part.strip()
         m = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", part)
         if m:

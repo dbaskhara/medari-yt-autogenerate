@@ -18,11 +18,11 @@ import pymupdf
 SONG_BOOKS = r"(?:KJ|PKJ|KPJ|KPKA|KPK|KP|KK|NKB|NNBT|GB|KMM|MKJ|Kid\.?\s*Jemaat)"
 SONG_RE = re.compile(
     rf"^(?P<label>.*?)[\s:]*\b(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)"
-    rf"(?:\s*:\s*(?P<verses>[\d\s,\-–]+?))?\s*[\"“”](?P<title>[^\"“”]+)[\"“”]",
+    rf"(?:\s*:\s*(?P<verses>[\d\s,&\-–]+?))?\s*[\"“”](?P<title>[^\"“”]+)[\"“”]",
     re.IGNORECASE,
 )
 INLINE_SONG_RE = re.compile(
-    rf"\b(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)(?:\s*:\s*(?P<verses>[\d\s,\-–]+?))?\s*[\"“”](?P<title>[^\"“”]+)[\"“”]"
+    rf"\b(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)(?:\s*:\s*(?P<verses>[\d\s,&\-–]+?))?\s*[\"“”](?P<title>[^\"“”]+)[\"“”]"
 )
 # role codes after a section name: (PF) (MJ1) (Imam) - Javanese services: (PP) (Prd1) (Prd3 & PP)
 _ROLE = r"(?:MJ\s*\d*|PF|PP|Prd\s*\d*|Imam|Pnt\.?|Dkn\.?|Liturgos|[A-Z]{1,4}\d?)"
@@ -115,7 +115,7 @@ def _song_main(book, num, verses):
     main = f"{book.upper() if len(book) <= 4 else book} {num}"
     verses = (verses or "").strip(" :")
     if verses:
-        v = re.sub(r"\s*,\s*", ", ", verses.strip().replace("–", "-"))
+        v = re.sub(r"\s*[,&]\s*", ", ", verses.strip().replace("–", "-"))
         v = re.sub(r"\s*-\s*", "-", v)
         main += f": {v}"
     return main
@@ -123,7 +123,7 @@ def _song_main(book, num, verses):
 
 def _song_ref(m):
     book = re.sub(r"\s+", "", m.group("book")).upper()
-    verses = (m.group("verses") or "").strip().replace("–", "-")
+    verses = re.sub(r"\s*&\s*", ", ", (m.group("verses") or "").strip().replace("–", "-"))
     return {"code": book, "num": m.group("num"), "verses": verses}
 
 
@@ -228,7 +228,7 @@ def _lyrics(body, end_line):
 SUBPOINT_RE = re.compile(r"^([a-h])[.)]\s+(.+)$")
 # a song printed under a step: "KJ 320.      SYUKUR KAMI PADAMU"
 SONG_HEAD_RE = re.compile(rf"^(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)\.\s+(?P<title>[^\d].+)$")
-BARE_SONG_RE = re.compile(rf"\b(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)(?:\s*:\s*(?P<verses>\d[\d\s,\-–]*))?", re.IGNORECASE)
+BARE_SONG_RE = re.compile(rf"\b(?P<book>{SONG_BOOKS})\s*(?P<num>\d+[a-z]?)(?:\s*:\s*(?P<verses>\d[\d\s,&\-–]*))?", re.IGNORECASE)
 
 
 SONG_STEP_RE = re.compile(r"(?:kidung|nyanyian|pujian|pepuj[eè]n|lagu)\b", re.IGNORECASE)
@@ -273,7 +273,7 @@ def _subpoints(section, body, songs_seen, reading_order=""):
             verses = (s.group("verses") or "").strip()
             out.append(Footer("pill", _song_main(book, s.group("num"), verses), top=label, bottom=title,
                               source=f"{section}: {m.group(1)}. {text}",
-                              song={"code": book, "num": s.group("num"), "verses": verses.replace("–", "-")}))
+                              song={"code": book, "num": s.group("num"), "verses": re.sub(r"\s*&\s*", ", ", verses.replace("–", "-"))}))
         else:
             name = re.split(r"\s*[➔→]\s*", text)[0].strip(" .")
             out.append(Footer("pill", name, top=section, source=f"{section}: {m.group(1)}. {text}"))
