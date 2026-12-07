@@ -423,7 +423,9 @@ def parse(pdf_path):
         if kind == "header":
             current = n
             bodies[n] = []
-        elif kind == "text" and current is not None:
+        elif kind == "text" and current is not None and not payload.strip().isdigit():
+            # a bare number is the page number; a section that runs onto the next page would
+            # otherwise read "disambut dengan nyanyian 3 “Setinggi-tingginya Langit”"
             bodies[current].append(payload)
     seen_songs = set()   # "KJ 413" style keys, so a song is only offered once
     known_lyrics = {}    # song title -> lyrics, for a song sung again later
